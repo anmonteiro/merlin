@@ -631,15 +631,23 @@ let find_loc_of_item ~config ~local_defs uid comp_unit =
     lookup_uid_decl ~config:config.mconfig uid
     |> Option.bind ~f:(Typedtree_utils.location_of_declaration ~uid)
 
-(* A compiled copy can name its original source through line directives.
-   Only use that name when the non-ghost items agree on a single source
+(* A preprocessor can insert a prologue in the .pp file before the first
+   line directive. The remaining items must agree on one authored source
    for the same module and file kind. *)
 let comp_unit_source_file ~default (annots : Cmt_format.binary_annots) =
+  let preprocessed =
+    Filename.check_suffix (Filename.remove_extension default) ".pp"
+  in
   let rec choose location = function
     | [] -> default
     | item :: rest as items -> (
       let first : Location.t = location item in
-      if first.loc_ghost then choose location rest
+      if
+        first.loc_ghost
+        || preprocessed
+           && String.equal first.loc_start.pos_fname default
+           && String.equal first.loc_end.pos_fname default
+      then choose location rest
       else
         let filename = first.loc_start.pos_fname in
         let agrees item =
