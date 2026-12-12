@@ -485,13 +485,20 @@ let all_commands =
       ~spec:
         [ arg "-identifier-at" "<position> Position of the identifier"
             (marg_position (fun pos (_pos, scope) -> (`Ident_at pos, scope)));
-          optional "-scope" "buffer|project Scope of the query"
-            (Marg.param "<buffer|project>" (fun scope (pos, _scope) ->
+          optional "-scope"
+            "buffer|project|references|renaming Scope of the query (references \
+             excludes declarations)"
+            (Marg.param "<buffer|project|references|renaming>"
+               (fun scope (pos, _scope) ->
                  match scope with
                  | "buffer" -> (pos, `Buffer)
                  | "project" -> (pos, `Project)
+                 | "references" -> (pos, `References)
                  | "renaming" -> (pos, `Renaming)
-                 | _ -> failwith "-scope should be one of buffer or project"))
+                 | _ ->
+                   failwith
+                     "-scope should be one of buffer, project, references or \
+                      renaming"))
         ]
       ~doc:
         "Returns a list of locations `{'start': position, 'end': position}` of \

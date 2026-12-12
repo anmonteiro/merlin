@@ -172,9 +172,24 @@ let get_buffer_locs result uid =
       else acc)
     (Mtyper.get_index result) Lid_set.empty
 
-let get_external_locs ~(config : Mconfig.t) ~current_buffer_path uid :
-    (Occurrence_set.t * Std.String.Set.t) list =
+let get_external_locs ~(config : Mconfig.t) ~current_buffer_path
+    ~include_declarations uid : (Occurrence_set.t * Std.String.Set.t) list =
   let title = "get_external_locs" in
+  (* The index contains both uses and declarations. Check each UID before
+     unioning the results: an implementation and its interface have distinct
+     declaration sites even when the query starts at one of them. *)
+  let declaration =
+    lazy
+      (Locate.lookup_uid_decl ~config uid
+      |> Option.bind ~f:(Typedtree_utils.location_of_declaration ~uid))
+  in
+  let is_declaration (loc : Location.t) =
+    (not include_declarations)
+    &&
+    match Lazy.force declaration with
+    | Some decl -> decl.loc.loc_start = loc.loc_start
+    | None -> false
+  in
   List.filter_map config.merlin.index_files ~f:(fun index_file ->
       log ~title "Lookin for occurrences of %a in index %s" Logger.fmt
         (Fun.flip Shape.Uid.print uid)
@@ -221,7 +236,7 @@ let get_external_locs ~(config : Mconfig.t) ~current_buffer_path uid :
                 in
                 let file = Misc.canonicalize_filename file_uncanon in
                 let buf = Misc.canonicalize_filename current_buffer_path in
-                if String.equal file buf then None
+                if String.equal file buf || is_declaration loc then None
                 else begin
                   (* We ignore external results if their source was modified *)
                   let is_fresh =
@@ -286,7 +301,8 @@ let find_linked_uids ~config ~scope ~name uid =
     let related_uids =
       match scope with
       | `Buffer -> []
-      | `Project -> Locate.get_linked_uids ~config:locate_config ~comp_unit uid
+      | `Project | `References ->
+        Locate.get_linked_uids ~config:locate_config ~comp_unit uid
       | `Renaming -> lookup_related_uids_in_indexes ~config uid
     in
     log ~title "Found related uids: [%a]" Logger.fmt (fun fmt ->
@@ -295,6 +311,7 @@ let find_linked_uids ~config ~scope ~name uid =
   | _ -> []
 
 let locs_of ~config ~env ~typer_result ~pos ~scope path =
+  let include_declarations = scope <> `References in
   log ~title:"occurrences" "Looking for occurences of %s (pos: %s)" path
     (Lexing.print_position () pos);
   let local_defs = Mtyper.get_typedtree typer_result in
@@ -353,7 +370,9 @@ let locs_of ~config ~env ~typer_result ~pos ~scope path =
         let additional_uids = find_linked_uids ~config ~scope ~name def_uid in
         List.concat_map
           (def_uid :: additional_uids)
-          ~f:(get_external_locs ~config ~current_buffer_path)
+          ~f:
+            (get_external_locs ~config ~current_buffer_path
+               ~include_declarations)
     in
     let external_occurrences, out_of_sync_files =
       List.fold_left
@@ -417,7 +436,8 @@ let locs_of ~config ~env ~typer_result ~pos ~scope path =
       | _, [] -> `Included
       | _, l -> `Out_of_sync l
     in
-    if not def_uid_is_in_current_unit then { occurrences; status }
+    if not (include_declarations && def_uid_is_in_current_unit) then
+      { occurrences; status }
     else
       let definition_occurrence : Query_protocol.occurrence =
         { loc = set_fname ~file:current_buffer_path def_loc; is_stale = false }
