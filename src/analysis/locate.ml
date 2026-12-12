@@ -631,11 +631,44 @@ let find_loc_of_item ~config ~local_defs uid comp_unit =
     lookup_uid_decl ~config:config.mconfig uid
     |> Option.bind ~f:(Typedtree_utils.location_of_declaration ~uid)
 
+(* A compiled copy can name its original source through line directives.
+   Only use that name when the non-ghost items agree on a single source
+   for the same module and file kind. *)
+let comp_unit_source_file ~default (annots : Cmt_format.binary_annots) =
+  let rec choose location = function
+    | [] -> default
+    | item :: rest as items -> (
+      let first : Location.t = location item in
+      if first.loc_ghost then choose location rest
+      else
+        let filename = first.loc_start.pos_fname in
+        let agrees item =
+          let loc = location item in
+          loc.loc_ghost
+          || String.equal loc.loc_start.pos_fname filename
+             && String.equal loc.loc_end.pos_fname filename
+        in
+        if String.equal filename default then default
+        else
+          match File.of_filename filename with
+          | Some file
+            when File.of_filename default = Some file
+                 && List.for_all items ~f:agrees -> filename
+          | _ -> default)
+  in
+  match annots with
+  | Implementation { str_items; _ } ->
+    choose (fun item -> item.Typedtree.str_loc) str_items
+  | Interface { sig_items; _ } ->
+    choose (fun item -> item.Typedtree.sig_loc) sig_items
+  | Packed _ | Partial_implementation _ | Partial_interface _ -> default
+
 let find_loc_of_comp_unit ~config uid comp_unit =
   let title = "find_loc_of_comp_unit" in
   log ~title "Got the uid of a compilation unit: %s" comp_unit;
   match load_cmt ~config comp_unit with
-  | Ok (pos_fname, _cmt) ->
+  | Ok (source_file, cmt) ->
+    let pos_fname = comp_unit_source_file ~default:source_file cmt.cmt_annots in
     let pos = Std.Lexing.make_pos ~pos_fname (1, 0) in
     let loc = { Location.loc_start = pos; loc_end = pos; loc_ghost = true } in
     `Some (uid, loc)
