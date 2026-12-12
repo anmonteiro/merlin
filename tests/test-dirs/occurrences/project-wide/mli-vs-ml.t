@@ -276,6 +276,24 @@ It also works when querying for x from the interface:
     "notifications": []
   }
 
+References exclude both declarations of `t`, but retain uses in both files,
+whether the query starts at a declaration or at a use.
+
+  $ refs () {
+  >   $MERLIN single occurrences -scope references -identifier-at "$2" \
+  >     -index-file project.ocaml-index -filename "$1" < "$1" |
+  >     jq -r '.value[] | "\(.file | split("/") | last):\(.start.line)"' | sort
+  > }
+  $ refs main.ml 2:5
+  main.ml:3
+  main.mli:2
+  $ refs main.mli 1:5
+  main.ml:3
+  main.mli:2
+  $ refs main.ml 3:8
+  main.ml:3
+  main.mli:2
+
 If we switch lines without rebuilding...
   $ cat >main.ml <<'EOF'
   > type t = unit

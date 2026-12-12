@@ -6,6 +6,7 @@ unreleased
       avoid exceeding command-line length limits
 
   + merlin library
+    - Support project references without declarations in occurrences queries.
     - Include optional counterpart paths in file configurations.
     - Add the File-Configurations request to the configuration protocol.
     - Add a codec for per-mode file-configuration responses.
