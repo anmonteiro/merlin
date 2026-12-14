@@ -8,6 +8,6 @@ val locs_of :
   env:Env.t ->
   typer_result:Mtyper.result ->
   pos:Lexing.position ->
-  scope:[ `Project | `Buffer | `Renaming ] ->
+  scope:[ `Project | `Buffer | `Renaming | `References ] ->
   string ->
   t
