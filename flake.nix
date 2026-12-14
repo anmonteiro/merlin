@@ -3,25 +3,14 @@
 
   inputs.flake-utils.url = "github:numtide/flake-utils";
   inputs.nixpkgs.url = "github:nixos/nixpkgs";
-  inputs.menhir-repository = {
-    url = "gitlab:fpottier/menhir/20230608?host=gitlab.inria.fr";
-    flake = false;
-  };
 
-  outputs = { self, nixpkgs, flake-utils, menhir-repository }:
+  outputs = { self, nixpkgs, flake-utils }:
     flake-utils.lib.eachDefaultSystem (system:
       let
         pkgs = nixpkgs.legacyPackages."${system}";
 
-        # Build with OCaml 5.2
-        ocamlPackages = pkgs.ocaml-ng.ocamlPackages_5_2.overrideScope'
-          (_: osuper: {
-            # Override menhirLib to the pinned version
-            menhirLib = osuper.menhirLib.overrideAttrs (_: {
-              version = "20230608";
-              src = menhir-repository;
-            });
-
+        ocamlPackages = pkgs.ocaml-ng.ocamlPackages_5_5.overrideScope
+          (_: _: {
             inherit (packages) merlin-lib dot-merlin-reader merlin;
           });
 
@@ -37,6 +26,14 @@
             propagatedBuildInputs = with ocamlPackages; [ csexp ];
             checkInputs = with ocamlPackages; [ alcotest ];
             doCheck = true;
+          };
+
+          ocaml-index = buildDunePackage {
+            pname = "ocaml-index";
+            version = "dev";
+            src = ./.;
+            duneVersion = "3";
+            buildInputs = [ merlin-lib ];
           };
 
           dot-merlin-reader = buildDunePackage {
@@ -62,11 +59,12 @@
               ocamlPackages.yojson
             ];
             nativeBuildInputs = [ ocamlPackages.menhir pkgs.jq ];
-            nativeCheckInputs = [ dot-merlin-reader ];
-            checkInputs = with ocamlPackages; [ ppxlib ];
+            nativeCheckInputs = [ dot-merlin-reader ocaml-index ];
+            checkInputs = with ocamlPackages; [ ppxlib ppx_string ppx_let ];
             doCheck = true;
             checkPhase = ''
               runHook preCheck
+              export XDG_CACHE_HOME="$TMPDIR/.cache"
               patchShebangs tests/merlin-wrapper
               dune build @check @runtest
               runHook postCheck
@@ -79,7 +77,7 @@
 
         devShells.default = pkgs.mkShell {
           inputsFrom = pkgs.lib.attrValues packages;
-          buildInputs = with ocamlPackages; [ merlin ];
+          buildInputs = [ packages.merlin packages.ocaml-index ];
         };
       });
 }
