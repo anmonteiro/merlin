@@ -3,25 +3,14 @@
 
   inputs.flake-utils.url = "github:numtide/flake-utils";
   inputs.nixpkgs.url = "github:nixos/nixpkgs";
-  inputs.menhir-repository = {
-    url = "gitlab:fpottier/menhir/20230608?host=gitlab.inria.fr";
-    flake = false;
-  };
 
-  outputs = { self, nixpkgs, flake-utils, menhir-repository }:
+  outputs = { self, nixpkgs, flake-utils }:
     flake-utils.lib.eachDefaultSystem (system:
       let
         pkgs = nixpkgs.legacyPackages."${system}";
 
-        # Build with OCaml 5.2
-        ocamlPackages = pkgs.ocaml-ng.ocamlPackages_5_2.overrideScope'
-          (_: osuper: {
-            # Override menhirLib to the pinned version
-            menhirLib = osuper.menhirLib.overrideAttrs (_: {
-              version = "20230608";
-              src = menhir-repository;
-            });
-
+        ocamlPackages = pkgs.ocaml-ng.ocamlPackages_5_5.overrideScope
+          (_: _: {
             inherit (packages) merlin-lib dot-merlin-reader merlin;
           });
 
@@ -63,7 +52,7 @@
             ];
             nativeBuildInputs = [ ocamlPackages.menhir pkgs.jq ];
             nativeCheckInputs = [ dot-merlin-reader ];
-            checkInputs = with ocamlPackages; [ ppxlib ];
+            checkInputs = with ocamlPackages; [ ppxlib ppx_string ppx_let ];
             doCheck = true;
             checkPhase = ''
               runHook preCheck
