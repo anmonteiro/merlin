@@ -28,6 +28,14 @@
             doCheck = true;
           };
 
+          ocaml-index = buildDunePackage {
+            pname = "ocaml-index";
+            version = "dev";
+            src = ./.;
+            duneVersion = "3";
+            buildInputs = [ merlin-lib ];
+          };
+
           dot-merlin-reader = buildDunePackage {
             pname = "dot-merlin-reader";
             version = "dev";
@@ -51,11 +59,12 @@
               ocamlPackages.yojson
             ];
             nativeBuildInputs = [ ocamlPackages.menhir pkgs.jq ];
-            nativeCheckInputs = [ dot-merlin-reader ];
+            nativeCheckInputs = [ dot-merlin-reader ocaml-index ];
             checkInputs = with ocamlPackages; [ ppxlib ppx_string ppx_let ];
             doCheck = true;
             checkPhase = ''
               runHook preCheck
+              export XDG_CACHE_HOME="$TMPDIR/.cache"
               patchShebangs tests/merlin-wrapper
               dune build @check @runtest
               runHook postCheck
@@ -68,7 +77,7 @@
 
         devShells.default = pkgs.mkShell {
           inputsFrom = pkgs.lib.attrValues packages;
-          buildInputs = with ocamlPackages; [ merlin ];
+          buildInputs = [ packages.merlin packages.ocaml-index ];
         };
       });
 }
