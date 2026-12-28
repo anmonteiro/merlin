@@ -60,7 +60,7 @@
             ];
             nativeBuildInputs = [ ocamlPackages.menhir pkgs.jq ];
             nativeCheckInputs = [ dot-merlin-reader ocaml-index ];
-            checkInputs = with ocamlPackages; [ ppxlib ppx_string ppx_let ];
+            checkInputs = with ocamlPackages; [ alcotest ppxlib ppx_string ppx_let ];
             doCheck = true;
             checkPhase = ''
               runHook preCheck
