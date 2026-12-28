@@ -6,6 +6,12 @@ unreleased
       avoid exceeding command-line length limits
 
   + merlin library
+    - Support project references without declarations in occurrences queries.
+    - Include optional counterpart paths in file configurations.
+    - Add the File-Configurations request to the configuration protocol.
+    - Add a codec for per-mode file-configuration responses.
+    - Retain two parser-phase cache entries when alternating configurations.
+    - Follow line directives when locating a copied compilation unit (#2179)
     - Fix hover and destruct in presence of `_` pattern for multi-arguments constructor (#2149 fixes #1792)
     - Fix loading modules in some cases for `case-analysis` (#2152 fixes #1786)
     - Preserve deprecation flag in completion results (#2160, #2165 fixes #2123)
