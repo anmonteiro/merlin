@@ -20,7 +20,7 @@ Now create lib/bar.cmi.
 Bump the directory's mtime to defeat File_id's 1-second mtime granularity (the
 .cmi above and the test could otherwise share the same second). This only matters on
 systems where the mtime granularity is 1 second.
-  $ if [ "$(uname)" = "Darwin" ]; then touch -A 02 lib; else touch -d '+2 seconds' lib; fi
+  $ touch -d '+2 seconds' lib 2>/dev/null || touch -A 02 lib
 
 The first typechecker state notices that lib changed and refreshes the shared
 directory-content cache.
